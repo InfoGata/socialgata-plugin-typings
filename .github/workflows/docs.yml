@@ -1,0 +1,56 @@
+name: Docs
+
+# Builds the docs site and publishes it to GitHub Pages on every push to
+# master. The API reference is regenerated from index.d.ts during the build.
+# Pull requests only build, to catch breakage before merging.
+
+on:
+  push:
+    branches: [master]
+    paths: ["index.d.ts", "tsconfig.json", "docs/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["index.d.ts", "tsconfig.json", "docs/**", ".github/workflows/docs.yml"]
+  # Allow publishing by hand.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - if: github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
+
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: pages
+    permissions:
+      pages: write # needed to deploy to Pages
+      id-token: write # proves which workflow the deploy came from
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
